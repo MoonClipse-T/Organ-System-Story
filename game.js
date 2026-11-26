@@ -43,11 +43,15 @@ const typing = () => document.activeElement && /INPUT|TEXTAREA/.test(document.ac
 addEventListener('keydown', e => {
   startAudio(); if (typing()) return;
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'AltLeft'].includes(e.code)) e.preventDefault();
+  // game keys and Ctrl/Alt combos never reach the browser while playing (Alt+← would go back a page, Ctrl+S would save it)
+  if (KEYS.has(e.code) || (G.scene === 'play' && (e.ctrlKey || e.altKey))) e.preventDefault();
 });
 addEventListener('keyup', e => down.delete(e.code));
 addEventListener('blur', () => down.clear());
-const K = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], jump: ['Space', 'AltLeft', 'KeyC'], atk: ['KeyZ', 'ControlLeft', 'KeyJ'], skill: ['KeyX', 'KeyK'], move: ['ShiftLeft', 'ShiftRight', 'KeyL'], power: ['KeyV', 'KeyI'] };
+// 메이플스토리처럼 한 가지로만: 방향키 이동 · ↑ 포탈 · ↓ 엎드리기 · 왼쪽 Alt 점프 · 왼쪽 Ctrl 공격 · Shift 스킬 · Space 대화 · A 이동 스킬(Lv.5) · S 강타(Lv.10)
+// (오른쪽 Alt · Ctrl 은 한/영 · 한자 키라서 쓰지 않아요)
+const K = { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['AltLeft'], atk: ['ControlLeft'], skill: ['ShiftLeft', 'ShiftRight'], talk: ['Space'], move: ['KeyA'], power: ['KeyS'] };
+const KEYS = new Set([...Object.values(K).flat(), 'Enter']);
 const isHeld = a => K[a].some(held), isHit = a => K[a].some(pressed);
 document.querySelectorAll('[data-key]').forEach(b => { // the tablet buttons hold a key while pressed
   const code = b.dataset.key;
@@ -297,7 +301,7 @@ async function go(ch) {
   show('play'); G.scene = 'play'; startAudio(); hud(); refreshParty();
   $('#chanTag').textContent = TRY ? `시험 모드 · ${G.map.name}${G.map.hard ? ' (어려움)' : ''} · 저장 안 됨 · 새로고침하면 처음부터` : `${room ? `방 ${room} · ` : ''}채널 ${ch}${G.net ? '' : ' · 혼자 (선생님 확인 없이 자동 통과)'}`;
   if (fresh) toast(`새 방(${room})이라 퀘스트를 처음부터 시작해요. 레벨·직업은 그대로예요.`);
-  if (!S.fl.pro) toast('셀리 촌장에게 다가가 ↑ 키(또는 촌장을 터치)로 말을 걸어 보세요!');
+  if (!S.fl.pro) toast('셀리 촌장에게 다가가 Space(스페이스바)로 말을 걸어 보세요! (또는 촌장을 터치)');
   events.push({ type: 'join', ch, mode: G.net ? G.net.mode : 'solo' });
 }
 async function onCmd(c) { // the teacher, for me alone
@@ -455,7 +459,7 @@ function onKills(k) {
   G.killSeen = Math.max(G.killSeen, k.s);
 }
 // 파티 사냥: one count for the whole party; each member writes only their own kills (cnt/<step>/<me>), the screen adds them up
-const killNeed = k => (GOALS[k] && GOALS[k].once ? 1 : QUESTS[stage()].kill[k] * memberIds().length);
+const killNeed = k => (GOALS[k] && GOALS[k].once ? 1 : QUESTS[stage()].kill[k] * (GOALS[k] && GOALS[k].half ? Math.ceil(memberIds().length / 2) : memberIds().length));
 function killTotal(k) { const c = (G.P && G.P.cnt && G.P.cnt[stage()]) || {}; return Object.values(c).reduce((s, m) => s + ((m && m[k]) || 0), 0); }
 function countKill(kind) {
   const q = stage(), Q = QUESTS[q]; if (!Q || !Q.kill || !Q.kill[kind] || killTotal(kind) >= killNeed(kind)) return false;
@@ -474,7 +478,7 @@ function gainExp(n) {
     G.fx.push({ k: 'lv', x: G.me.x, y: G.me.y, t: 0 }); SFX.lvup();
     const learn = S.lv === SKILL_LV.move ? job().move : S.lv === SKILL_LV.power ? job().power : null;
     G.banner = learn ? { big: `Lv.${S.lv} · 새 스킬 「${learn.name}」!`, small: `${learn.text} · ${statLine()}`, t: 5 } : { big: `레벨 업! Lv.${S.lv}`, small: statLine(), t: 2.5 };
-    if (learn) toast(`${S.lv === SKILL_LV.move ? 'Shift' : 'V'} 키 또는 오른쪽 아래 「${learn.name}」 버튼${S.lv === tune.boss_lv ? ` · 이제 세균 소굴에 들어갈 수 있어요` : ''}`);
+    if (learn) toast(`${S.lv === SKILL_LV.move ? 'A' : 'S'} 키 또는 오른쪽 아래 「${learn.name}」 버튼${S.lv === tune.boss_lv ? ` · 이제 세균 소굴에 들어갈 수 있어요` : ''}`);
     else if (S.lv === tune.boss_lv) toast(`Lv.${tune.boss_lv}! 이제 세균 소굴에 들어갈 수 있어요.`);
   }
   save(); hud();
@@ -820,7 +824,7 @@ function updateMe(dt) {
   const L = isHeld('left'), R = isHeld('right'), U = isHeld('up'), D = isHeld('down');
   if (frozen()) { m.vx = 0; } else {
     if (isHit('up') && !m.rope && tryPortal()) return;
-    if (isHit('up') && !m.rope && tryTalk()) return;
+    if (isHit('talk') && tryTalk()) return;
     if (isHit('atk') && m.atkCd <= 0 && !m.rope) attack(false);
     if (isHit('skill') && m.skillCd <= 0 && !m.rope) { if (m.mp >= J.skill.mp) attack(true); else toast('MP가 모자라요. MP는 아주 천천히 차요.'); }
     if (isHit('move') && !m.rope) moveSkill();
@@ -1085,13 +1089,11 @@ function talk(id) {
     return say(TALK.mito_done, () => { if (isLeader()) answerBox(); else toast('파티장이 답을 써서 내요.'); });
   }
   if (id === 'diaphragm') {
-    if (q === 5 && !myDone()) return say(TALK.diaphragm_exhale, () => { S.fl.exhaled = 1; save(); toast('호흡계: 이산화 탄소를 날숨으로 내보냈어요!'); markDone(); });
     return say(TALK.diaphragm_idle);
   }
   if (id === 'nephron') {
     if (!atQuest) return say(q < 5 ? ['아직 걸러낼 노폐물이 없어. 깨끗해!'] : ['콩팥은 하루에도 엄청 많은 혈액을 걸러.']);
     if (!killsDone()) return say(TALK.nephron_wait);
-    if (!allDone()) return say(['여기까지 몰래 오다니! 요소는 내가 걸러 둘게. 그런데 아직 이산화 탄소를 내쉬지 않은 파티원이 있어. 모두 기관지 나무 아래 가로막 아저씨에게!']);
     return say(TALK.nephron_done, () => { if (isLeader()) answerBox(); else toast('파티장이 답을 써서 내요.'); });
   }
 }
@@ -1101,7 +1103,7 @@ function openDlg(id, lines, then) {
   const pc = $('#dlgPic').getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, 140, 160); pc.translate(70, 150); pc.scale(1.35, 1.35); drawNpc(pc, id, 0, 0, 0, stage() >= 5);
   $('#dlgName').textContent = `${N.name} · ${N.role}`;
   const draw = () => { $('#dlgText').textContent = lines[i]; $('#dlgNext').textContent = i < lines.length - 1 ? '다음 ▶' : then ? '좋아!' : '닫기'; };
-  $('#dlgNext').onclick = () => { if (i < lines.length - 1) { i++; draw(); return; } box.classList.add('hide'); G.dlg = null; then && then(); };
+  $('#dlgNext').onclick = () => { $('#dlgNext').blur(); if (i < lines.length - 1) { i++; draw(); return; } box.classList.add('hide'); G.dlg = null; then && then(); };
   draw();
 }
 function card(sys, after) {
@@ -1135,9 +1137,8 @@ function hud() {
   let prog = '';
   if (!S.fl.pro) prog = '';
   else if (myDone() && !Q.kill) prog = `<span class="done">내 몫 완료</span>`;
-  if (S.fl.pro && Q.kill) prog = Object.keys(Q.kill).map(k => `<span class="${killTotal(k) >= killNeed(k) ? 'done' : ''}">${goalName(k)} ${Math.min(killTotal(k), killNeed(k))}/${killNeed(k)}</span>`).join('') + (memberIds().length > 1 && Object.keys(Q.kill).some(k => !(GOALS[k] && GOALS[k].once)) ? `<span class="wait">파티 ${memberIds().length}명 × ${memberIds().length}배</span>` : '');
+  if (S.fl.pro && Q.kill) prog = Object.keys(Q.kill).map(k => `<span class="${killTotal(k) >= killNeed(k) ? 'done' : ''}">${goalName(k)} ${Math.min(killTotal(k), killNeed(k))}/${killNeed(k)}</span>`).join('') + (memberIds().length > 1 && Object.keys(Q.kill).some(k => MONS[k]) ? `<span class="wait">파티 ${memberIds().length}명 × ${memberIds().length}배</span>` : '');
   if (G.map.plant) { const c = G.carry, h = [c.g && '포도당', c.o && '산소', c.e && '에너지', c.w && '물 · 이산화 탄소'].filter(Boolean); prog += `<span class="wait">든 것: ${h.length ? h.join(' · ') : '없음'}</span>`; }
-  if (Q.id === 'waste') prog += `<span class="${myDone() ? 'done' : ''}">이산화 탄소 내쉬기</span>`;
   if (Q.id === 'vessel' && !myDone()) prog = `<span class="${S.fl.loaded ? 'done' : ''}">하트 선장에게 짐 싣기</span>`;
   let state = '';
   if (Q.ask && S.fl.pro) {
@@ -1157,7 +1158,7 @@ function hud() {
   $('#bag').innerHTML = Object.entries(S.inv).map(([k, n]) => `<span title="${ITEMS[k].name}"><canvas data-it="${k}" width="34" height="34"></canvas>${n}</span>`).join('') || '<em>가방이 비었어요</em>';
   $('#bag').querySelectorAll('canvas').forEach(c => drawItemIcon(c.getContext('2d'), c.dataset.it, 17, 17, 1.1));
   const J = job();
-  $('#skillTag').textContent = `X ${J.skill.name} · Shift ${J.move.name}${knows('move') ? '' : ' (Lv.5)'} · V ${J.power.name}${knows('power') ? '' : ' (Lv.10)'}`;
+  $('#skillTag').textContent = `Ctrl 공격 · Alt 점프 · Space 대화 · ↑ 포탈 · Shift ${J.skill.name} · A ${J.move.name}${knows('move') ? '' : ' (Lv.5)'} · S ${J.power.name}${knows('power') ? '' : ' (Lv.10)'}`;
   skillButtons();
 }
 function skillButtons() { // the Lv.5 / Lv.10 buttons: locked until learned, the strong one shows its cooldown
@@ -1306,9 +1307,6 @@ function sneakDraw(map, t) {
     c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 110); stroke(c, 4);
     c.beginPath(); c.moveTo(x, y - 110); c.lineTo(x + 46, y - 96); c.lineTo(x, y - 82); c.closePath(); fillS(c, got ? '#ffd23f' : '#9b8fd0', 2.5);
   });
-  c.save(); c.setLineDash([6, 10]); c.lineWidth = 3; c.strokeStyle = 'rgba(220,200,255,.45)';
-  for (const g of map.ghosts) { c.beginPath(); if (g[0] === 'h') { c.moveTo(g[1], g[3] - 34); c.lineTo(g[2], g[3] - 34); } else { c.moveTo(g[1], g[2] - 34); c.lineTo(g[1], g[3] - 34); } c.stroke(); }
-  c.restore();
   map.ghosts.forEach((g, i) => { const p = ghostAt(g, nt); drawMon(c, 'urea', p.x, p.y, p.f, t + i); });
 }
 
@@ -1376,7 +1374,6 @@ function questMark(id) {
   if (Q.id === 'boss') return id === 'chief' && !S.fl.linked;
   if (Q.at === id && (Q.kill ? allDone() && isLeader() : !myDone() || (allDone() && isLeader() && Q.ask))) return true;
   if (Q.start === id && !S.fl.loaded) return true;
-  if (Q.id === 'waste' && id === 'diaphragm' && !S.fl.exhaled && !myDone()) return true;
   return false;
 }
 function bang(x, y, t) { ctx.save(); ctx.translate(x, y + Math.sin(t * 4) * 4); rr(ctx, -13, -30, 26, 34, 10); fillS(ctx, '#ffd23f', 3); text('!', 0, -12, 26, OL); ctx.restore(); }
@@ -1619,6 +1616,7 @@ function step() {
   G.t += STEP;
   if (pressed('KeyM') && !typing()) setMuted(!muted);
   if (G.scene === 'play') {
+    if (G.dlg && (pressed('Space') || pressed('Enter'))) { hit.delete('Space'); hit.delete('Enter'); $('#dlgNext').click(); } // Space · Enter: next line, like Maple (the press is used up, so closing does not talk again)
     updateMe(STEP); updateShots(STEP); trialTick();
     if (G.host) hostTick(STEP);
     if (G.map.pulse) { const n = Math.floor(netT() / tune.beat_every); if (n !== G.beatN) { G.beatN = n; tone(70, 0.18, 'sine', 0.22, 0.6); setTimeout(() => tone(60, 0.14, 'sine', 0.16, 0.6), 160); } }

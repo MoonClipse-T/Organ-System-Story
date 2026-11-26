@@ -141,7 +141,7 @@
   .k.lock { opacity: .5; background: rgba(60,60,80,.45); }
   .k { background: rgba(255,255,255,.22); color: #fff; border: 3px solid rgba(255,255,255,.55); border-radius: 50%; font-size: 22px; text-shadow: 0 1px 3px #000; touch-action: none; }
   .k.on { background: rgba(255,210,63,.6); } .k.big { font-size: 18px; }
-  .k[data-key="KeyZ"] { background: rgba(255,120,90,.45); } .k[data-key="KeyX"] { background: rgba(120,170,255,.45); } .k[data-key="Space"] { background: rgba(120,220,140,.45); }
+  .k[data-key="ControlLeft"] { background: rgba(255,120,90,.45); } .k[data-key="ShiftLeft"] { background: rgba(120,170,255,.45); } .k[data-key="AltLeft"] { background: rgba(120,220,140,.45); }
   @media (hover: hover) and (pointer: fine) { #pad, #acts { opacity: .45; } }
 
   /* teacher */
@@ -201,7 +201,7 @@
   <div id="partyPanel" class="panel win hide"><h3>이 채널의 친구들</h3><div id="plist"></div><div class="row"><button id="bLeave">파티 나가기</button></div></div>
   <div id="chanPanel" class="panel win hide"></div>
   <div id="pad"><span></span><button class="k" data-key="ArrowUp">▲</button><span></span><button class="k" data-key="ArrowLeft">◀</button><button class="k" data-key="ArrowDown">▼</button><button class="k" data-key="ArrowRight">▶</button></div>
-  <div id="acts"><button id="aMove" class="k big sk2 lock" data-key="ShiftLeft">이동</button><button class="k big" data-key="KeyX">스킬</button><button class="k big" data-key="ArrowUp">대화</button><button id="aPow" class="k big sk2 lock" data-key="KeyV">강타</button><button class="k big" data-key="KeyZ">공격</button><button class="k big" data-key="Space">점프</button></div>
+  <div id="acts"><button id="aMove" class="k big sk2 lock" data-key="KeyA">이동</button><button class="k big" data-key="ShiftLeft">스킬</button><button class="k big" data-key="Space">대화</button><button id="aPow" class="k big sk2 lock" data-key="KeyS">강타</button><button class="k big" data-key="ControlLeft">공격</button><button class="k big" data-key="AltLeft">점프</button></div>
   <div id="dlg" class="hide"><canvas id="dlgPic" width="140" height="160"></canvas><div class="dr"><div id="dlgName"></div><div id="dlgText"></div><button id="dlgNext" class="go"></button></div></div>
   <div id="card" class="hide"></div><div id="links" class="hide"></div><div id="answer" class="hide"></div><div id="pick" class="hide"></div><div id="trial" class="hide"></div>
   <div id="invite" class="win hide"></div>
@@ -219,10 +219,10 @@
 <div id="none" class="screen hide"></div>
 
 <script src="vendor/qrcode.min.js?v=1.4.4"></script>
-<script src="config.js?v=20261117a"></script>
-<script src="data.js?v=20261117a"></script>
-<script src="art.js?v=20261117a"></script>
-<script src="net.js?v=20261117a"></script>
-<script src="game.js?v=20261117a"></script>
+<script src="config.js?v=20261127a"></script>
+<script src="data.js?v=20261127a"></script>
+<script src="art.js?v=20261127a"></script>
+<script src="net.js?v=20261127a"></script>
+<script src="game.js?v=20261127a"></script>
 </body>
 </html>
