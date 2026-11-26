@@ -517,18 +517,17 @@ function ghostAt(g, t) {
 }
 function sneak(m) {
   const map = G.map, t = netT();
-  for (let i = map.cps.length - 1; i > 0; i--) if (m.x > map.cps[i] + 20 && m.cp < i) { m.cp = i; toast(`${map.cpName[i]} · 들키면 여기서부터 다시 해요`); SFX.pick(); break; }
   if (m.x >= map.goal && countKill('reach')) { G.banner = { big: '잠입 성공!', small: '한 번도 들키지 않고 네프론 정수기에 닿았어요. 말을 걸어요!', t: 4 }; }
   if (m.inv > 0) return;
   const top = m.y - (m.prone ? 22 : 52);
   for (const g of map.ghosts) { const p = ghostAt(g, t); if (Math.abs(p.x - m.x) < 38 && m.y > p.y - 66 && top < p.y - 6) { caught('ghost'); return; } }
 }
 function caught(why) {
-  const m = G.me, map = G.map, i = Math.max(0, m.cp), x = i ? map.cps[i] + 40 : map.portals[0].x + 60;
+  const m = G.me, map = G.map, x = map.portals[0].x + 60; // no checkpoints: a touch or a fall always means back to the very start
   Object.assign(m, { x, y: groundBelow(x, -9999), vx: 0, vy: 0, ground: null, rope: null, inv: 1.2, push: 0, hurt: 0 });
   SFX.hurt(); G.fade = 0.7; G.caught = (G.caught || 0) + 1;
-  G.banner = { big: why === 'fall' ? '여과액에 빠졌어요!' : '들켰다!', small: `${map.cpName[i]} 처음부터 다시 · 유령의 움직임을 보고 몰래!`, t: 2.5, boss: true };
-  events.push({ type: 'caught', why, cp: i });
+  G.banner = { big: why === 'fall' ? '여과액에 빠졌어요!' : '들켰다!', small: '맨 처음부터 다시! 유령의 움직임을 보고 몰래 지나가요.', t: 2.5, boss: true };
+  events.push({ type: 'caught', why });
 }
 
 // ---- 세포 호흡 발전소: 포도당 + 산소 → 발전기 → 에너지 (쓰이는 곳으로) + 물 · 이산화 탄소 (혈관 출구로) -------------------
@@ -1038,7 +1037,7 @@ function afterPortal(id) {
   if (base === 'vessel' && stage() === 3 && !S.fl.loaded) toast('먼저 하트 선장(심장)에게 말을 걸어 짐을 실어요.');
   else if (MAPS[id] && MAPS[id].pulse) toast('쿵! 심장이 뛸 때만 판막이 열리고, 혈액이 오른쪽으로 밀어 줘요. 박동에 맞춰 뛰어요!');
   if (id === 'mito') G.banner = { big: '미토콘드리아 발전소', small: '포도당(왼쪽 관) + 산소(발판 위 방울) → 발전기 → 에너지를 쓰이는 곳으로!', t: 5 };
-  if (id === 'kidney') G.banner = { big: '콩팥 정수장 · 잠입', small: '요소 유령에게 한 번이라도 닿으면 그 구역 처음부터! 움직임을 보고 몰래 지나가요.', t: 5 };
+  if (id === 'kidney') G.banner = { big: '콩팥 정수장 · 잠입', small: '요소 유령에게 한 번이라도 닿으면 맨 처음부터! 움직임을 보고 몰래 지나가요.', t: 5 };
   if (id === 'lair') { const miss = bossMissing(); G.banner = { big: '세균 대왕의 소굴', small: miss.length ? `어딘가 몸이 이상해요… (${miss.map(r => r.name).join(' · ')})` : '모든 기관계가 제 일을 해요. 파티와 함께 무찔러요!', t: 5, boss: true }; }
 }
 function npcNear() { return G.map.npcs.find(([, x, y]) => Math.abs(x - G.me.x) < 70 && Math.abs(y - G.me.y) < 60); }
@@ -1302,11 +1301,6 @@ function tentacle(c, x0, y, dir, len, t, w, suckers) { // a thick, tapering arm 
 function sneakDraw(map, t) {
   const c = ctx, nt = netT();
   for (const [x, y, s] of map.signs) tag(s, x, y, '#463486');
-  map.cps.forEach((x, i) => {
-    if (!i) return; const y = groundBelow(x + 10, -9999), got = G.me.cp >= i;
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 110); stroke(c, 4);
-    c.beginPath(); c.moveTo(x, y - 110); c.lineTo(x + 46, y - 96); c.lineTo(x, y - 82); c.closePath(); fillS(c, got ? '#ffd23f' : '#9b8fd0', 2.5);
-  });
   map.ghosts.forEach((g, i) => { const p = ghostAt(g, nt); drawMon(c, 'urea', p.x, p.y, p.f, t + i); });
 }
 
